@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SEO Keyword Gap Finder | Discover missing pages with DataForSEO</title>
+<link rel="stylesheet" href="/style.css"><script defer src="/app.js"></script>
+</head><body>
+<header><nav><strong><span>↗</span> Keyword Gap Finder</strong><small>By Income Stream Surfers</small><button id="forget">Clear local data</button></nav></header>
+<main>
+<p class="label">COMPETITOR RESEARCH &nbsp; / &nbsp; GOOGLE ORGANIC</p>
+<h1>What pages are you missing?</h1>
+<p>Find searches your competitors rank for and see which pages to build or improve.</p>
+<form id="form">
+<div class="line"><label>Website URL<input required id="site" placeholder="yourwebsite.com" inputmode="url" autocomplete="off"></label>
+<label>Google market<select id="market"><option value="2840">United States</option><option value="2826">United Kingdom</option><option value="2372">Ireland</option><option value="2124">Canada</option><option value="2036">Australia</option><option value="2356">India</option><option value="2554">New Zealand</option><option value="2710">South Africa</option></select></label>
+<button class="primary" id="run">Find gaps ↗</button></div>
+<details id="credentials" open><summary>DataForSEO credentials</summary>
+<div class="line"><label>API login<input required id="login" autocomplete="username" placeholder="API email"></label>
+<label>API password<input required id="password" type="password" autocomplete="current-password" placeholder="From API Access"></label></div>
+<label class="check"><input type="checkbox" id="save"> Save encrypted credentials on this device</label>
+<div id="locker" hidden><label>Local passphrase<input type="password" id="key" autocomplete="off" placeholder="12+ characters, separate from your API password"></label><button type="button" id="lock">Save & lock</button></div>
+<p><a href="https://app.dataforseo.com/api-access" target="_blank" rel="noopener noreferrer">Find your API credentials</a> · <a href="https://l.dataforseo.com/4kED6OF" target="_blank" rel="noopener noreferrer sponsored">Sign up for DataForSEO ↗</a> (affiliate link, I may earn a commission)</p>
+</details>
+<details id="options"><summary>Options · competitors, topic and existing pages</summary>
+<div class="line"><label>Competitors (optional)<input id="rivals" placeholder="rival.com, another.com"></label><label>Only keywords containing<input id="focus" placeholder="Any topic" maxlength="60"></label></div>
+<label>Additional URLs from your site<textarea id="pages" rows="3" placeholder="Paste up to 5,000 URLs or paths, one per line"></textarea></label>
+</details>
+<small>English results · Estimated maximum $0.0954 per scan at standard rates · No automatic refresh</small>
+</form>
+<p id="message" role="status"></p>
+<section id="results" hidden>
+<div class="title"><h2 id="heading"></h2><button id="export">Export CSV ↓</button></div><p id="meta"></p>
+<div id="stats"></div>
+<div class="line"><input id="filter" type="search" placeholder="Search keywords or rivals" aria-label="Filter results"><select id="type" aria-label="Action"><option>All actions</option><option>New page</option><option>Improve</option><option>Guide</option><option>Review</option></select></div>
+<div id="cards"></div>
+<p>Open a topic to check the evidence. New page ideas are based on URL wording. Verify search intent, product fit and current pages before publishing. Volumes may overlap.</p>
+</section>
+<section id="intro"><article><b>01 &nbsp; Find competitors</b><p>Discover sites that share your rankings or choose your own rivals.</p></article><article><b>02 &nbsp; Uncover gaps</b><p>Compare organic results and group related searches by competing page.</p></article><article><b>03 &nbsp; Plan pages</b><p>Review ranking URLs, costs per click and existing pages. Export your shortlist.</p></article></section>
+<footer>Local app · Your last report and domain stay in this browser. API requests go to DataForSEO through the local server.</footer>
+</main></body></html>
