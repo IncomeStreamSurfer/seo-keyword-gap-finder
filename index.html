@@ -1,39 +1,391 @@
 <!doctype html>
-<html lang="en"><head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>SEO Keyword Gap Finder | Discover missing pages with DataForSEO</title>
-<link rel="stylesheet" href="/style.css"><script defer src="/app.js"></script>
-</head><body>
-<header><nav><strong><span>↗</span> Keyword Gap Finder</strong><small>By Income Stream Surfers</small><button id="forget">Clear local data</button></nav></header>
-<main>
-<p class="label">COMPETITOR RESEARCH &nbsp; / &nbsp; GOOGLE ORGANIC</p>
-<h1>What pages are you missing?</h1>
-<p>Find searches your competitors rank for and see which pages to build or improve.</p>
-<form id="form">
-<div class="line"><label>Website URL<input required id="site" placeholder="yourwebsite.com" inputmode="url" autocomplete="off"></label>
-<label>Google market<select id="market"><option value="2840">United States</option><option value="2826">United Kingdom</option><option value="2372">Ireland</option><option value="2124">Canada</option><option value="2036">Australia</option><option value="2356">India</option><option value="2554">New Zealand</option><option value="2710">South Africa</option></select></label>
-<button class="primary" id="run">Find gaps ↗</button></div>
-<details id="credentials" open><summary>DataForSEO credentials</summary>
-<div class="line"><label>API login<input required id="login" autocomplete="username" placeholder="API email"></label>
-<label>API password<input required id="password" type="password" autocomplete="current-password" placeholder="From API Access"></label></div>
-<label class="check"><input type="checkbox" id="save"> Save encrypted credentials on this device</label>
-<div id="locker" hidden><label>Local passphrase<input type="password" id="key" autocomplete="off" placeholder="12+ characters, separate from your API password"></label><button type="button" id="lock">Save & lock</button></div>
-<p><a href="https://app.dataforseo.com/api-access" target="_blank" rel="noopener noreferrer">Find your API credentials</a> · <a href="https://l.dataforseo.com/4kED6OF" target="_blank" rel="noopener noreferrer sponsored">Sign up for DataForSEO ↗</a> (affiliate link, I may earn a commission)</p>
-</details>
-<details id="options"><summary>Options · competitors, topic and existing pages</summary>
-<div class="line"><label>Competitors (optional)<input id="rivals" placeholder="rival.com, another.com"></label><label>Only keywords containing<input id="focus" placeholder="Any topic" maxlength="60"></label></div>
-<label>Additional URLs from your site<textarea id="pages" rows="3" placeholder="Paste up to 5,000 URLs or paths, one per line"></textarea></label>
-</details>
-<small>English results · Estimated maximum $0.0954 per scan at standard rates · No automatic refresh</small>
-</form>
-<p id="message" role="status"></p>
-<section id="results" hidden>
-<div class="title"><h2 id="heading"></h2><button id="export">Export CSV ↓</button></div><p id="meta"></p>
-<div id="stats"></div>
-<div class="line"><input id="filter" type="search" placeholder="Search keywords or rivals" aria-label="Filter results"><select id="type" aria-label="Action"><option>All actions</option><option>New page</option><option>Improve</option><option>Guide</option><option>Review</option></select></div>
-<div id="cards"></div>
-<p>Open a topic to check the evidence. New page ideas are based on URL wording. Verify search intent, product fit and current pages before publishing. Volumes may overlap.</p>
-</section>
-<section id="intro"><article><b>01 &nbsp; Find competitors</b><p>Discover sites that share your rankings or choose your own rivals.</p></article><article><b>02 &nbsp; Uncover gaps</b><p>Compare organic results and group related searches by competing page.</p></article><article><b>03 &nbsp; Plan pages</b><p>Review ranking URLs, costs per click and existing pages. Export your shortlist.</p></article></section>
-<footer>Local app · Your last report and domain stay in this browser. API requests go to DataForSEO through the local server.</footer>
-</main></body></html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>ISS Open SEO Suite · Keyword Gap &amp; Money Pages</title>
+  <link rel="stylesheet" href="/style.css">
+  <script defer src="/app.js"></script>
+</head>
+<body>
+<div class="shell">
+  <!-- SUITE SIDEBAR -->
+  <aside class="sidebar" id="sidebar">
+    <div class="brand">
+      <div class="brand-mark">↗</div>
+      <div>
+        <div class="brand-name">ISS SEO Suite <span class="ver" id="suite-version">v2.0</span></div>
+        <div class="brand-sub">Open-Source Ahrefs Killer</div>
+      </div>
+    </div>
+
+    <div class="nav-section">
+      <div class="nav-label">Suite Modules</div>
+      <nav id="tool-nav" class="tool-nav" aria-label="SEO Suite Modules"></nav>
+    </div>
+
+    <div class="nav-section" id="history-section" hidden>
+      <div class="nav-label">Saved Scans <button type="button" class="link-btn" id="clear-history">Clear</button></div>
+      <div id="history-list" class="history-list"></div>
+    </div>
+
+    <div class="sidebar-footer">
+      <div class="promo-card">
+        <div class="promo-title">Need DataForSEO credits?</div>
+        <p>Sign up with $5 free credit (no card required) — enough for ~40 full scans.</p>
+        <a class="promo-cta" href="https://l.dataforseo.com/4kED6OF" target="_blank" rel="noopener noreferrer sponsored">Get $5 Free Credit ↗</a>
+        <div class="promo-note">Affiliate link · supports free updates</div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- MAIN WORKSPACE -->
+  <div class="workspace">
+    <header class="topbar">
+      <div class="topbar-left">
+        <button type="button" class="icon-btn mobile-only" id="menu-toggle" aria-label="Toggle menu">☰</button>
+        <div>
+          <div class="crumb" id="active-crumb">EP 01 · MODULE 01</div>
+          <h1 class="top-title" id="active-title">Keyword Gap &amp; Money Pages</h1>
+        </div>
+      </div>
+      <div class="topbar-right">
+        <div class="spend-pill" id="session-spend" title="Total DataForSEO spend in this browser session">Session: $0.0000</div>
+        <button type="button" class="conn-pill" id="open-settings">
+          <span class="dot" id="conn-dot"></span>
+          <span id="conn-label">Connect DataForSEO</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- MODULE 01: GAP FINDER -->
+    <main class="content" id="view-gap-finder">
+      <!-- COMMAND CARD -->
+      <section class="panel command-panel">
+        <form id="scan-form">
+          <div class="cmd-grid">
+            <label class="field field-site">
+              <span>Your Website</span>
+              <input required id="site" placeholder="claddaghring.ie" inputmode="url" autocomplete="off">
+            </label>
+            <label class="field">
+              <span>Google Market</span>
+              <select id="market">
+                <option value="2840">United States (EN)</option>
+                <option value="2826">United Kingdom (EN)</option>
+                <option value="2372">Ireland (EN)</option>
+                <option value="2124">Canada (EN)</option>
+                <option value="2036">Australia (EN)</option>
+                <option value="2554">New Zealand (EN)</option>
+                <option value="2710">South Africa (EN)</option>
+                <option value="2356">India (EN)</option>
+                <option value="2276">Germany (DE)</option>
+                <option value="2250">France (FR)</option>
+                <option value="2724">Spain (ES)</option>
+                <option value="2528">Netherlands (NL)</option>
+              </select>
+            </label>
+            <label class="field">
+              <span>Scan Depth</span>
+              <select id="preset">
+                <option value="quick">Quick · 2 rivals (~$0.07)</option>
+                <option value="standard" selected>Standard · 3 rivals (~$0.12)</option>
+                <option value="deep">Deep · 5 rivals (~$0.22)</option>
+              </select>
+            </label>
+            <div class="cmd-submit">
+              <button type="submit" class="btn btn-primary" id="run-scan">Find Gaps ↗</button>
+            </div>
+          </div>
+
+          <div class="cmd-actions">
+            <div class="cmd-action-group">
+              <button type="button" class="btn btn-ghost btn-sm" id="btn-preview-rivals">Discover &amp; Pick Rivals (~$0.015)</button>
+              <button type="button" class="btn btn-ghost btn-sm" id="btn-test-crawl">Test Free Site Crawl ($0.00)</button>
+              <button type="button" class="btn btn-ghost btn-sm" id="btn-toggle-advanced">Filters &amp; Options ▾</button>
+            </div>
+            <div class="est-badge" id="cost-estimate">Est. max: $0.12 · Sitemap crawl: $0.00</div>
+          </div>
+
+          <!-- INTERACTIVE RIVAL PICKER (shown after Discover Rivals) -->
+          <div id="rival-picker" class="sub-box" hidden>
+            <div class="sub-box-head">
+              <div>
+                <strong>Select Peer Competitors</strong>
+                <span class="muted" id="rival-picker-meta"></span>
+              </div>
+              <button type="button" class="link-btn" id="close-rival-picker">Hide</button>
+            </div>
+            <div id="rival-chips" class="rival-chips"></div>
+          </div>
+
+          <!-- FREE SITE CRAWL PREVIEW -->
+          <div id="crawl-preview" class="sub-box" hidden>
+            <div class="sub-box-head">
+              <div>
+                <strong>Free Site Crawl Preview ($0.00)</strong>
+                <span class="muted" id="crawl-preview-meta"></span>
+              </div>
+              <button type="button" class="link-btn" id="close-crawl-preview">Hide</button>
+            </div>
+            <div id="crawl-preview-list" class="crawl-list"></div>
+          </div>
+
+          <!-- ADVANCED OPTIONS -->
+          <div id="advanced-panel" class="advanced-panel" hidden>
+            <div class="adv-grid">
+              <label class="field">
+                <span>Competitors (comma-separated, optional)</span>
+                <input id="rivals" placeholder="Auto-discover top peers, or enter rival1.com, rival2.com">
+              </label>
+              <label class="field">
+                <span>Topic Filter (only keywords containing)</span>
+                <input id="focus" placeholder="e.g. claddagh, wedding, gold" maxlength="60">
+              </label>
+              <label class="field">
+                <span>Rival Max Rank</span>
+                <select id="max-rival-rank">
+                  <option value="10">Top 10 only (strict)</option>
+                  <option value="20" selected>Top 20 (recommended)</option>
+                  <option value="50">Top 50 (broad)</option>
+                </select>
+              </label>
+              <label class="field">
+                <span>Min Monthly Volume</span>
+                <input id="min-volume" type="number" min="0" max="50000" value="30">
+              </label>
+              <label class="field">
+                <span>Max Keyword Difficulty (KD)</span>
+                <select id="max-kd-api">
+                  <option value="" selected>Any KD (filter locally)</option>
+                  <option value="30">Easy only (KD ≤ 30)</option>
+                  <option value="50">Winnable (KD ≤ 50)</option>
+                </select>
+              </label>
+              <label class="field">
+                <span>Safety Spend Cap ($)</span>
+                <select id="budget">
+                  <option value="0.15">$0.15</option>
+                  <option value="0.30" selected>$0.30</option>
+                  <option value="0.60">$0.60</option>
+                  <option value="1.00">$1.00</option>
+                </select>
+              </label>
+            </div>
+            <label class="field" style="margin-top:12px">
+              <span>Extra Site URLs (optional — automatic sitemap + title crawl runs free by default)</span>
+              <textarea id="pages" rows="2" placeholder="Paste any extra URLs or paths not in your sitemap, one per line"></textarea>
+            </label>
+          </div>
+        </form>
+
+        <!-- LIVE STATUS / PROGRESS BAR -->
+        <div id="status-bar" class="status-bar" hidden>
+          <span class="spinner" id="status-spinner"></span>
+          <span id="status-text"></span>
+        </div>
+      </section>
+
+      <!-- EMPTY STATE / INTRO -->
+      <section id="intro-section" class="intro-grid">
+        <article class="intro-card">
+          <div class="step-num">01</div>
+          <h3>$0 Real Site Crawl</h3>
+          <p>Reads your <code>robots.txt</code>, sitemaps, Shopify JSON, and real <code>&lt;title&gt;</code>/<code>&lt;h1&gt;</code> tags — so it spots missing title words Ahrefs never sees.</p>
+        </article>
+        <article class="intro-card">
+          <div class="step-num">02</div>
+          <h3>Full DataForSEO Intelligence</h3>
+          <p>Pulls KD, search intent, 12-month sparklines, CPC, ETV, and top rival titles — filtering out rank-#78 junk and competitor brand noise automatically.</p>
+        </article>
+        <article class="intro-card">
+          <div class="step-num">03</div>
+          <h3>SERP X-Ray &amp; Claude Prompts</h3>
+          <p>X-Ray any keyword's live Top 10 Google results for <strong>$0.002</strong> (forums, weak titles, PAA) and copy a complete brief straight into Claude Code or Antigravity.</p>
+        </article>
+      </section>
+
+      <!-- RESULTS WORKSPACE -->
+      <section id="results-section" hidden>
+        <!-- KPI CARDS -->
+        <div class="kpi-grid" id="kpi-grid"></div>
+
+        <!-- META RIBBON -->
+        <div class="meta-ribbon" id="meta-ribbon"></div>
+
+        <!-- TABS & FILTER TOOLBAR -->
+        <div class="panel table-panel">
+          <div class="tabs-row">
+            <div class="tabs" id="action-tabs" role="tablist"></div>
+            <div class="export-group">
+              <button type="button" class="btn btn-ghost btn-sm" id="btn-export-md">Export Briefs (.md)</button>
+              <button type="button" class="btn btn-ghost btn-sm" id="btn-export-csv">Export CSV ↓</button>
+            </div>
+          </div>
+
+          <div class="filter-bar">
+            <input id="f-search" type="search" placeholder="Search keywords, URLs, or rivals..." aria-label="Search results">
+            <select id="f-intent" aria-label="Filter by intent">
+              <option value="all">All intents</option>
+              <option value="transactional">Transactional</option>
+              <option value="commercial">Commercial</option>
+              <option value="informational">Informational</option>
+            </select>
+            <select id="f-kd" aria-label="Max difficulty">
+              <option value="100">Any KD</option>
+              <option value="20">Easy (KD ≤ 20)</option>
+              <option value="35">Winnable (KD ≤ 35)</option>
+              <option value="50">Moderate (KD ≤ 50)</option>
+            </select>
+            <select id="f-sort" aria-label="Sort results">
+              <option value="score">Sort: Opportunity Score</option>
+              <option value="volume">Sort: Primary Volume</option>
+              <option value="kd">Sort: Lowest KD</option>
+              <option value="cpc">Sort: Highest CPC</option>
+              <option value="sites">Sort: Most Rivals</option>
+              <option value="trend">Sort: Rising Trend</option>
+            </select>
+          </div>
+
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th class="col-score">Score</th>
+                  <th class="col-topic">Opportunity &amp; Site Match</th>
+                  <th class="col-intent">Intent</th>
+                  <th class="col-vol">Primary Vol &amp; Trend</th>
+                  <th class="col-kd">KD</th>
+                  <th class="col-cpc">CPC / ETV</th>
+                  <th class="col-rivals">Rivals</th>
+                  <th class="col-act">Action</th>
+                </tr>
+              </thead>
+              <tbody id="results-tbody"></tbody>
+            </table>
+          </div>
+          <div id="empty-filter" class="empty-filter" hidden>No opportunities match your current filters. Clear a filter or switch tabs.</div>
+        </div>
+      </section>
+    </main>
+
+    <!-- ROADMAP / COMING SOON MODULE VIEW -->
+    <main class="content" id="view-coming-soon" hidden>
+      <section class="panel roadmap-card">
+        <div class="roadmap-badge" id="cs-episode">EP 02</div>
+        <h2 id="cs-title">Upcoming Module</h2>
+        <p class="roadmap-tagline" id="cs-tagline"></p>
+        <div class="roadmap-stats">
+          <div><span>Replaces</span><strong id="cs-replaces"></strong></div>
+          <div><span>Est. API Cost</span><strong id="cs-cost"></strong></div>
+          <div><span>How to Unlock</span><strong><code>git pull</code> on launch day</strong></div>
+        </div>
+        <p class="muted">Every new episode in the Income Stream Surfers DataForSEO series drops a new live module directly into this repo. Subscribe &amp; star the repo so you get each tool as it launches.</p>
+        <div class="roadmap-actions">
+          <button type="button" class="btn btn-primary" id="cs-back">← Back to Gap Finder</button>
+          <a class="btn btn-ghost" href="https://github.com/IncomeStreamSurfer/seo-keyword-gap-finder" target="_blank" rel="noopener noreferrer">Star on GitHub ↗</a>
+        </div>
+      </section>
+    </main>
+  </div>
+</div>
+
+<!-- RIGHT SLIDE-OVER ACTION DRAWER -->
+<div class="drawer-backdrop" id="drawer-backdrop" hidden></div>
+<aside class="drawer" id="drawer" aria-label="Opportunity Action Drawer" hidden>
+  <div class="drawer-head">
+    <div>
+      <div class="drawer-badges" id="d-badges"></div>
+      <h2 class="drawer-title" id="d-title"></h2>
+    </div>
+    <button type="button" class="icon-btn" id="drawer-close" aria-label="Close drawer">✕</button>
+  </div>
+
+  <div class="drawer-kpis" id="d-kpis"></div>
+
+  <div class="drawer-tabs">
+    <button type="button" class="dtab active" data-dtab="brief">Brief &amp; Agent Prompt</button>
+    <button type="button" class="dtab" data-dtab="xray">Live SERP X-Ray</button>
+    <button type="button" class="dtab" data-dtab="keywords">Keywords &amp; Rivals</button>
+  </div>
+
+  <div class="drawer-body">
+    <!-- TAB 1: BRIEF & CLAUDE PROMPT -->
+    <div id="dpanel-brief"></div>
+    <!-- TAB 2: LIVE SERP X-RAY -->
+    <div id="dpanel-xray" hidden></div>
+    <!-- TAB 3: KEYWORDS & RIVALS -->
+    <div id="dpanel-keywords" hidden></div>
+  </div>
+</aside>
+
+<!-- SETTINGS / CREDENTIALS MODAL -->
+<div class="modal-backdrop" id="settings-modal" hidden>
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="settings-heading">
+    <div class="modal-head">
+      <h2 id="settings-heading">API Connections</h2>
+      <button type="button" class="icon-btn" id="close-settings" aria-label="Close">✕</button>
+    </div>
+
+    <div class="modal-section">
+      <div class="section-head">
+        <strong>DataForSEO API</strong>
+        <a href="https://app.dataforseo.com/api-access" target="_blank" rel="noopener noreferrer">Get credentials ↗</a>
+      </div>
+      <div class="adv-grid" style="grid-template-columns:1fr 1fr">
+        <label class="field">
+          <span>API Login (email)</span>
+          <input id="api-login" autocomplete="username" placeholder="you@domain.com">
+        </label>
+        <label class="field">
+          <span>API Password</span>
+          <input id="api-password" type="password" autocomplete="current-password" placeholder="From app.dataforseo.com/api-access">
+        </label>
+      </div>
+      <label class="check-row">
+        <input type="checkbox" id="remember-creds" checked>
+        <span>Remember credentials in this browser (stored locally on 127.0.0.1 only)</span>
+      </label>
+      <div class="modal-row">
+        <button type="button" class="btn btn-primary btn-sm" id="btn-test-balance">Test &amp; Check Balance ($0.00)</button>
+        <button type="button" class="btn btn-ghost btn-sm" id="btn-clear-creds">Forget Credentials</button>
+        <span id="balance-status" class="balance-status"></span>
+      </div>
+    </div>
+
+    <div class="modal-section">
+      <div class="section-head">
+        <strong>Optional BYO AI Strategist</strong>
+        <span class="muted">100% optional — deterministic briefs work without this</span>
+      </div>
+      <div class="adv-grid" style="grid-template-columns:1fr 1fr">
+        <label class="field">
+          <span>Provider</span>
+          <select id="ai-provider">
+            <option value="openai">OpenAI</option>
+            <option value="anthropic">Anthropic (Claude)</option>
+            <option value="openrouter">OpenRouter</option>
+            <option value="ollama">Local Ollama (Free)</option>
+          </select>
+        </label>
+        <label class="field">
+          <span>Model (optional)</span>
+          <input id="ai-model" placeholder="Default (e.g. gpt-4.1-mini / claude-sonnet-4-5)">
+        </label>
+      </div>
+      <label class="field" style="margin-top:10px">
+        <span>AI API Key (leave blank for Ollama)</span>
+        <input id="ai-key" type="password" placeholder="sk-... / sk-ant-...">
+      </label>
+    </div>
+
+    <div class="modal-foot">
+      <button type="button" class="btn btn-primary" id="save-settings">Save &amp; Done</button>
+    </div>
+  </div>
+</div>
+
+<!-- TOAST -->
+<div class="toast" id="toast" hidden></div>
+</body>
+</html>

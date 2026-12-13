@@ -1,214 +1,254 @@
-"""Loopback-only SEO Keyword Gap Finder. Python 3.10+, no packages."""
-import base64
+"""ISS Open SEO Suite — local-first modular SEO workbench (Python 3.10+, zero pip packages).
+
+Run:
+    python3 app.py
+
+Opens http://127.0.0.1:8765 automatically. Set PORT=8766 or NO_BROWSER=1 to customize.
+"""
+from __future__ import annotations
+
 import json
-import re
+import os
 import threading
 import webbrowser
-from collections import defaultdict
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import urlsplit, unquote
-from urllib.request import build_opener, Request, HTTPRedirectHandler
+
+from suite import SUITE_VERSION
+from suite.brief import build_action_brief
+from suite.crawler import crawl_site_inventory
+from suite.dataforseo import MARKETS, check_balance, clean_domain
+from suite.llm import generate_ai_brief
+from suite.tools import SUITE_TOOLS
+from suite.tools.gap_finder import (
+    analyze_live_serp,
+    cluster_and_match,
+    discover_rivals,
+    run_gap_scan,
+)
 
 ROOT = Path(__file__).resolve().parent
-HOST = '127.0.0.1:8765'
-MARKETS = {2840, 2826, 2372, 2124, 2036, 2356, 2554, 2710}
-SKIP = {'youtube','wikipedia','reddit','pinterest','facebook','amazon','ebay',
-        'instagram','tiktok','linkedin','quora','yelp','etsy','google','x'}
-BUSY = threading.Lock()
+SCAN_LOCK = threading.Lock()
 
 
-def domain(value):
-    raw = value.strip()
-    u = urlsplit(raw if '://' in raw else 'https://' + raw)
-    host = (u.hostname or '').encode('idna').decode().removeprefix('www.').rstrip('.')
-    if (u.scheme not in ('http','https') or u.username is not None or len(host)>253
-        or not re.fullmatch(r'(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}', host)):
-        raise ValueError('Enter a website like example.com.')
-    return host
+def load_dotenv(path: Path) -> dict[str, str]:
+    """Load optional local gitignored .env credentials (DATAFORSEO_LOGIN / DATAFORSEO_PASSWORD)."""
+    vals: dict[str, str] = {}
+    if path.exists():
+        for raw in path.read_text(encoding="utf-8", errors="ignore").splitlines():
+            line = raw.strip()
+            if not line or line.startswith("#") or "=" not in line:
+                continue
+            k, v = line.split("=", 1)
+            k = k.strip()
+            v = v.strip().strip('"').strip("'")
+            if k:
+                vals[k] = v
+    return vals
 
 
-def tokens(text):
-    words = re.findall(r'[^\W_]+', unquote(text).lower().replace("'",'' ).replace('’',''))
-    return {w[:-1] if len(w)>3 and w.endswith('s') and not w.endswith('ss') else w
-            for w in words if w not in {'a','the','in','on','to','and','for','of','from','with','buy','online','best','www','html'}}
+def resolve_creds(body: dict) -> tuple[str, str]:
+    """Use browser-supplied credentials if present, else fall back to local .env / env vars."""
+    login = (body.get("login") or "").strip()
+    password = body.get("password") or ""
+    if login and password:
+        return login, password
+    env = load_dotenv(ROOT / ".env")
+    env_login = (os.environ.get("DATAFORSEO_LOGIN") or env.get("DATAFORSEO_LOGIN") or "").strip()
+    env_pass = os.environ.get("DATAFORSEO_PASSWORD") or env.get("DATAFORSEO_PASSWORD") or ""
+    return env_login, env_pass
 
 
-def path_words(url):
-    return tokens(urlsplit(url).path) - {'collection','category','product','blog','store','shop','page','en'}
+def server_env_login() -> str:
+    env = load_dotenv(ROOT / ".env")
+    login = (os.environ.get("DATAFORSEO_LOGIN") or env.get("DATAFORSEO_LOGIN") or "").strip()
+    pw = os.environ.get("DATAFORSEO_PASSWORD") or env.get("DATAFORSEO_PASSWORD") or ""
+    return login if (login and pw) else ""
+
+# Backward-compatible aliases for scripts/tests importing from app
+domain = clean_domain
+scan = run_gap_scan
 
 
 def cluster(rows, pages):
-    """Combine duplicate keywords, then group close terms sharing a ranking URL."""
-    unique = {}
-    for row in rows:
-        key = ' '.join(row['q'].lower().split())
-        if not key or not tokens(key):
-            continue
-        x = unique.setdefault(key, dict(q=key, volume=None, cpc=None, hits=[]))
-        for field in ('volume','cpc'):
-            if row.get(field) is not None:
-                x[field] = max(x[field] or 0, row[field])
-        x['hits'].append({k: row[k] for k in ('host','rank','url')})
-    groups = []
-    for x in sorted(unique.values(), key=lambda r: -(r['volume'] or 0)):
-        words = tokens(x['q'])
-        urls = {h['url'] for h in x['hits'] if h['url'] and urlsplit(h['url']).path.strip('/')}
-        for g in groups:
-            if words == g['words'] or (urls & g['urls'] and len(words & g['words'])/len(words | g['words']) >= .6):
-                g['terms'].append(x)
-                break
-        else:
-            groups.append(dict(words=words, urls=urls, terms=[x]))
-    index = [(p, path_words(p)) for p in set(pages) if path_words(p)]
-    for g in groups:
-        words = g.pop('words')
-        g.pop('urls')
-        terms = g['terms']
-        g['topic'] = terms[0]['q']
-        g['volume'] = sum(t['volume'] or 0 for t in terms) if any(t['volume'] is not None for t in terms) else None
-        g['sites'] = len({h['host'] for t in terms for h in t['hits']})
-        score, page = max(((2*len(words & w)/(len(words)+len(w)), p) for p,w in index), default=(0,None))
-        g['page'] = page if score >= .45 else None
-        g['action'] = ('Improve' if score >= .78 else 'Review' if score >= .55 or not index
-                       else 'Guide' if re.match(r'^(how|why|what|when|can|does|is|are)\b',g['topic'])
-                       else 'New page')
-        g['slug'] = '-'.join(re.findall(r'[^\W_]+',g['topic']))
-    return sorted(groups, key=lambda g: (-g['sites'], -(g['volume'] or 0)))
+    """Backward-compatible wrapper returning opportunity groups."""
+    site_pages = [{"url": p, "title": "", "h1": "", "description": ""} for p in pages]
+    groups, _ = cluster_and_match(
+        rows=rows,
+        site="example.com",
+        market_name="United States",
+        site_pages=site_pages,
+        rivals=[],
+        enrich_live_meta=False,
+    )
+    return groups
 
 
-class NoRedirect(HTTPRedirectHandler):
-    def redirect_request(self, *args):
-        return None
+def make_handler():
+    class SuiteHandler(BaseHTTPRequestHandler):
+        def _expected_host(self) -> str:
+            return f"127.0.0.1:{self.server.server_port}"
 
+        def _send_bytes(self, body: bytes, mime: str = "application/json", status: int = 200) -> None:
+            self.send_response(status)
+            self.send_header("Content-Type", f"{mime}; charset=utf-8")
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("X-Content-Type-Options", "nosniff")
+            self.send_header(
+                "Content-Security-Policy",
+                "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; "
+                "frame-ancestors 'none'; base-uri 'none'; form-action 'none'; object-src 'none'",
+            )
+            self.end_headers()
+            self.wfile.write(body)
 
-def request(endpoint, task, auth):
-    url = 'https://api.dataforseo.com/v3/dataforseo_labs/google/' + endpoint + '/live'
-    req = Request(url, json.dumps([task]).encode(), {
-        'Authorization':'Basic '+auth, 'Content-Type':'application/json'})
-    try:
-        with build_opener(NoRedirect).open(req, timeout=40) as response:
-            return json.load(response)
-    except Exception:
-        raise ValueError('No valid DataForSEO response. Check your connection, API login and balance before retrying.') from None
+        def _send_json(self, payload: dict, status: int = 200) -> None:
+            self._send_bytes(json.dumps(payload).encode("utf-8"), "application/json", status=status)
 
+        def _host_ok(self) -> bool:
+            return self.headers.get("Host") == self._expected_host()
 
-def scan(form, send=request):
-    site = domain(form['site'])
-    market = int(form['market'])
-    login, password = form['login'].strip(), form['password']
-    if market not in MARKETS or not login or not password or ':' in login:
-        raise ValueError('Select a market and enter both API credentials.')
-    auth = base64.b64encode((login+':'+password).encode()).decode()
-    focus = form.get('focus','').strip().lower()
-    if focus and not re.fullmatch(r"[\w '’-]{1,60}",focus) or '_' in focus:
-        raise ValueError('Use letters, numbers, spaces or hyphens in the topic.')
-    rivals = list(dict.fromkeys(domain(x) for x in form.get('rivals','').split(',') if x.strip()))
-    if len(rivals)>2 or site in rivals:
-        raise ValueError('Enter one or two competing domains, excluding your site.')
-    pages = []
-    for p in form.get('pages','').splitlines()[:5000]:
-        p = p.strip()
-        if p.startswith('/') and not p.startswith('//'):
-            p = 'https://' + site + p
-        if p.startswith(('https://','http://')) and domain(p) == site:
-            pages.append(p.split('?')[0].split('#')[0])
-    cost = reserved = calls = 0
+        def _origin_ok(self) -> bool:
+            origin = self.headers.get("Origin")
+            return origin == f"http://{self._expected_host()}"
 
-    def get(endpoint, limit, **opts):
-        nonlocal cost, reserved, calls
-        # Millionths of a dollar, at the documented standard Labs rates.
-        estimate = 12000 + 120*limit
-        if max(reserved,round(cost*1e6)) + estimate > 100000:
-            raise ValueError('Stopped at the estimated $0.10 scan limit.')
-        reserved += estimate
-        data = send(endpoint, dict(opts,location_code=market,language_code='en',limit=limit), auth)
-        cost += float(data.get('cost') or 0)
-        calls += 1
-        task = (data.get('tasks') or [data])[0]
-        if task.get('status_code') not in (20000,40102):
-            raise ValueError(f"DataForSEO {task.get('status_code')} on {endpoint}. Check API access, credits and inputs.")
-        return ((task.get('result') or [{}])[0].get('items') or [])
+        def _read_json(self, max_bytes: int = 2_000_000) -> dict:
+            length = int(self.headers.get("Content-Length") or 0)
+            if not 0 < length <= max_bytes:
+                raise ValueError("Request payload is empty or exceeds size limit.")
+            return json.loads(self.rfile.read(length).decode("utf-8"))
 
-    if not rivals:
-        candidates = get('competitors_domain',15,target=site,exclude_top_domains=True)
-        for c in sorted(candidates,key=lambda x: -(x.get('intersections') or 0)):
-            try:
-                host = domain(c['domain'])
-            except ValueError:
-                continue
-            if (host != site and not host.endswith('.'+site) and not site.endswith('.'+host)
-                and host not in rivals and not SKIP.intersection(host.split('.'))):
-                rivals.append(host)
-            if len(rivals)==2:
-                break
-    rows = []
-    warning = ''
-    try:
-        if rivals:
-            pages.extend(i['page_address'] for i in get('relevant_pages',80,target=site,item_types=['organic']) if i.get('page_address'))
-        else:
-            warning = 'No rivals found. Enter competitor domains manually under Options.'
-        for host in rivals:
-            opts = dict(target1=host,target2=site,intersections=False,item_types=['organic'],
-                        order_by=['keyword_data.keyword_info.search_volume,desc'])
-            if focus:
-                opts['filters'] = ['keyword_data.keyword','like','%'+focus+'%']
-            for i in get('domain_intersection',150,**opts):
-                k = i['keyword_data']
-                info = k.get('keyword_info') or {}
-                hit = i.get('first_domain_serp_element') or {}
-                rows.append(dict(q=k['keyword'],volume=info.get('search_volume'),cpc=info.get('cpc'),
-                                 host=host,rank=hit.get('rank_group'),url=hit.get('url')))
-    except ValueError as exc:
-        warning = 'Incomplete scan. '+str(exc)
-    return dict(site=site, market=market, rivals=rivals, pages=len(set(pages)), groups=cluster(rows,pages),
-                cost=round(cost,6), calls=calls, warning=warning, focus=focus)
-
-
-class Handler(BaseHTTPRequestHandler):
-    def reply(self, body, mime='application/json', status=200):
-        self.send_response(status)
-        self.send_header('Content-Type',mime+'; charset=utf-8')
-        self.send_header('Cache-Control','no-store')
-        self.send_header('X-Content-Type-Options','nosniff')
-        self.send_header('Content-Security-Policy',"default-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'; object-src 'none'")
-        self.end_headers()
-        self.wfile.write(body)
-
-    def do_GET(self):
-        files = {'/':('index.html','text/html'),'/app.js':('app.js','text/javascript'),'/style.css':('style.css','text/css')}
-        if self.headers.get('Host') != HOST or self.path not in files:
+        def do_GET(self) -> None:
+            if not self._host_ok():
+                return self.send_error(404)
+            path = self.path.split("?", 1)[0]
+            if path == "/api/suite":
+                env_login = server_env_login()
+                return self._send_json({
+                    "version": SUITE_VERSION,
+                    "tools": SUITE_TOOLS,
+                    "env_connected": bool(env_login),
+                    "env_login": env_login,
+                    "markets": [
+                        {"id": mid, "name": info["name"], "code": info["code"], "lang": info["lang"]}
+                        for mid, info in MARKETS.items()
+                    ],
+                })
+            static_files = {
+                "/": ("index.html", "text/html"),
+                "/app.js": ("app.js", "text/javascript"),
+                "/style.css": ("style.css", "text/css"),
+            }
+            if path in static_files:
+                fname, mime = static_files[path]
+                return self._send_bytes((ROOT / fname).read_bytes(), mime)
             return self.send_error(404)
-        name,mime = files[self.path]
-        self.reply((ROOT/name).read_bytes(),mime)
 
-    def do_POST(self):
-        if (self.path != '/scan' or self.headers.get('Host') != HOST or
-            self.headers.get('Origin') != 'http://'+HOST or self.headers.get('Content-Type') != 'application/json'):
-            return self.send_error(403)
-        if not BUSY.acquire(False):
-            return self.reply(b'{"error":"Another scan is running."}',status=409)
-        try:
-            n = int(self.headers.get('Content-Length',0))
-            if not 0 < n <= 1200000:
-                raise ValueError('Keep the request under 1.2 MB.')
-            form = json.loads(self.rfile.read(n))
-            result = scan(form)
-        except ValueError as e:
-            result = {'error':str(e)}
-        except Exception:
-            result = {'error':'Unexpected response. Check DataForSEO task history before retrying.'}
-        finally:
-            BUSY.release()
-        self.reply(json.dumps(result).encode())
+        def do_POST(self) -> None:
+            if (
+                not self._host_ok()
+                or not self._origin_ok()
+                or not (self.headers.get("Content-Type") or "").startswith("application/json")
+            ):
+                return self.send_error(403)
 
-    def log_message(self,*args):
-        pass
+            path = self.path.split("?", 1)[0]
+            try:
+                body = self._read_json()
+
+                if path == "/api/balance":
+                    login, password = resolve_creds(body)
+                    res = check_balance(login, password)
+                    return self._send_json(res)
+
+                if path == "/api/tools/gap-finder/crawl-preview":
+                    site = clean_domain(body.get("site", ""))
+                    crawl = crawl_site_inventory(site, max_meta=20)
+                    return self._send_json({
+                        "site": site,
+                        "total_urls": crawl["total_urls"],
+                        "meta_fetched": crawl["meta_fetched"],
+                        "sources": crawl["sources"],
+                        "sample": crawl["pages"][:12],
+                    })
+
+                if path == "/api/tools/gap-finder/rivals":
+                    login, password = resolve_creds(body)
+                    res = discover_rivals(dict(body, login=login, password=password))
+                    return self._send_json(res)
+
+                if path in ("/api/tools/gap-finder/scan", "/scan"):
+                    if not SCAN_LOCK.acquire(False):
+                        return self._send_json({"error": "Another scan is already running. Wait a moment."}, status=409)
+                    try:
+                        login, password = resolve_creds(body)
+                        res = run_gap_scan(dict(body, login=login, password=password))
+                    finally:
+                        SCAN_LOCK.release()
+                    return self._send_json(res)
+
+                if path == "/api/tools/gap-finder/xray":
+                    login, password = resolve_creds(body)
+                    xray = analyze_live_serp(dict(body, login=login, password=password))
+                    # If caller sent the group + site context, regenerate an upgraded brief including PAA & SERP signals
+                    updated_brief = None
+                    if isinstance(body.get("group"), dict) and body.get("site"):
+                        grp = dict(body["group"])
+                        grp["xray"] = xray
+                        market_id = int(body.get("market", 2840))
+                        market_name = MARKETS.get(market_id, {}).get("name", "United States")
+                        updated_brief = build_action_brief(clean_domain(body["site"]), market_name, grp)
+                    return self._send_json({"xray": xray, "brief": updated_brief})
+
+                if path == "/api/tools/gap-finder/ai-brief":
+                    site = clean_domain(body.get("site", ""))
+                    grp = body.get("group") or {}
+                    market_id = int(body.get("market", 2840))
+                    market_name = MARKETS.get(market_id, {}).get("name", "United States")
+                    base_brief = build_action_brief(site, market_name, grp)
+                    ai = generate_ai_brief(
+                        provider=body.get("provider", "openai"),
+                        api_key=body.get("api_key", ""),
+                        model=body.get("model", ""),
+                        site=site,
+                        group=grp,
+                        base_brief=base_brief,
+                    )
+                    return self._send_json(ai)
+
+                return self.send_error(404)
+            except ValueError as exc:
+                return self._send_json({"error": str(exc)}, status=400)
+            except Exception:
+                return self._send_json(
+                    {"error": "Unexpected server error. Check DataForSEO task history before retrying."},
+                    status=500,
+                )
+
+        def log_message(self, *args) -> None:
+            pass
+
+    return SuiteHandler
 
 
-if __name__ == '__main__':
-    with ThreadingHTTPServer(('127.0.0.1',8765),Handler) as server:
-        print('Open http://'+HOST+'  •  Ctrl+C to stop', flush=True)
-        threading.Timer(.4,webbrowser.open,args=['http://'+HOST]).start()
+def create_server(port: int = 8765) -> ThreadingHTTPServer:
+    return ThreadingHTTPServer(("127.0.0.1", port), make_handler())
+
+
+def main() -> None:
+    port = int(os.environ.get("PORT", "8765"))
+    server = create_server(port)
+    url = f"http://127.0.0.1:{port}"
+    print(f"ISS Open SEO Suite v{SUITE_VERSION} running at {url}  (Ctrl+C to stop)", flush=True)
+    if os.environ.get("NO_BROWSER") != "1":
+        threading.Timer(0.4, webbrowser.open, args=[url]).start()
+    try:
         server.serve_forever()
+    except KeyboardInterrupt:
+        print("\nStopped.")
+    finally:
+        server.server_close()
+
+
+if __name__ == "__main__":
+    main()
